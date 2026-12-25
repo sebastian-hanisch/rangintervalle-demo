@@ -234,7 +234,7 @@ def verdict_curse(main):
     return "warning", (f"Bei {EXP_FIRST} Partien (jedes Paar einmal) liegt der geschätzte Beste mit Bradley-Terry **{signed(b[ML]['bias'])}** über seiner wahren Stärke (Einheiten θ), mit "
                        f"Ridge {signed(b[RIDGE]['bias'])}, mit Empirical Bayes **{signed(b[EB]['bias'])}**; der Fehler der Stärken (MSE) fällt von {de(b[ML]['mse'])} auf {de(b[EB]['mse'])}. "
                        f"Bei ungleicher Aktivität ist es {signed(u[ML]['bias'])} gegen {signed(u[EB]['bias'])}. Mit {last} Partien bleibt bei Bradley-Terry {signed(bl[ML]['bias'])}: "
-                       "Die Spitze einer Rangliste ist umso zu hoch geschätzt, je weniger Partien hinter ihr stehen.")
+                       "In diesen Läufen ist die Spitze umso stärker überschätzt, je weniger Partien gespielt sind.")
 
 
 def verdict_order(main):

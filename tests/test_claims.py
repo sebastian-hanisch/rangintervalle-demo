@@ -6,6 +6,8 @@ import pytest
 
 import rgi_constants as C
 import rgi_evaluation as ev
+import rgi_model as M
+import rgi_scenario as SC
 
 BAL, UNEQ = C.DESIGNS
 SQ, ML, RG, EB = C.ESTIMATORS
@@ -39,7 +41,7 @@ def b(main, d, g, name, field="bias"):
 # --- Experiment 1: die Spitze ist überschätzt -------------------------------------------------------------------------------------------------
 
 def test_the_top_is_overestimated_and_shrinkage_removes_it(main):
-    assert [b(main, BAL, 66, k) for k in (ML, RG, EB)] == pytest.approx([1.85, 1.16, 0.18], abs=0.15)
+    assert [b(main, BAL, 66, k) for k in (ML, RG, EB)] == pytest.approx([1.77, 1.10, 0.11], abs=0.15)
     assert [b(main, BAL, 264, k) for k in (ML, RG, EB)] == pytest.approx([0.47, 0.42, 0.16], abs=0.1)
     assert [b(main, UNEQ, 66, k) for k in (ML, RG, EB)] == pytest.approx([2.73, 1.35, 0.18], abs=0.2)
     assert [b(main, UNEQ, 264, k) for k in (ML, RG, EB)] == pytest.approx([0.47, 0.37, 0.02], abs=0.1)
@@ -73,6 +75,24 @@ def test_shrinkage_barely_changes_the_order(main):
     assert b(main, UNEQ, 66, EB, "acc") > b(main, UNEQ, 66, SQ, "acc") + 0.008
     assert b(main, UNEQ, 66, EB, "acc") - b(main, UNEQ, 66, SQ, "acc") < 0.05        # klein
     assert b(main, UNEQ, 264, EB, "acc") - b(main, UNEQ, 264, SQ, "acc") < 0.03
+
+
+def test_balanced_plan_every_estimator_orders_untied_pairs_like_the_win_quote():
+    """README: im ausgewogenen Plan ordnen alle Schätzer die Paare mit ungleicher Siegquote gleich; Spieler mit gleicher Siegquote zählen als Gleichstand, auch wenn die iterative Schätzung sie nur im Rundungsrest trennt."""
+    for g in C.EXP_GAMES:
+        for sd in C.SWEEP_SEEDS:
+            inst = SC.simulate(C.EXP_N, C.EXP_DELTA, BAL, g, C.EXP_ACT, C.TRUTHS[0], C.COUPLINGS[0], sd)
+            values = ev.fit_all(inst, 0.1).values
+            sq = values[SQ]
+            for k in (ML, RG, EB):
+                assert M.pair_accuracy(values[k], inst.strengths) == pytest.approx(M.pair_accuracy(sq, inst.strengths), abs=1e-12), (g, sd, k)
+                assert M.winner_correct(values[k], inst.strengths) == pytest.approx(M.winner_correct(sq, inst.strengths), abs=1e-12), (g, sd, k)
+
+
+def test_balanced_bias_counts_ties_at_the_top_in_shares(main):
+    """README: ausgewogener Plan, Verzerrung des geschätzten Besten (ML / Ridge / EB). Wer gleichauf an der Spitze liegt, zählt anteilig, nicht nach dem Rundungsrest."""
+    for g, values in zip(C.EXP_GAMES, ([1.77, 1.10, 0.11], [0.80, 0.64, 0.14], [0.45, 0.40, 0.14], [0.11, 0.09, -0.04])):
+        assert [b(main, BAL, g, k) for k in (ML, RG, EB)] == pytest.approx(values, abs=0.006), g
 
 
 # --- Experiment 3: Breite ---------------------------------------------------------------------------------------------------------------------
@@ -137,6 +157,7 @@ def test_when_the_strongest_play_rarely_shrinkage_costs_hits(coupling):
     ind, most, least = (coupling[c] for c in C.COUPLINGS)
     assert [c["est"][ML]["bias"] for c in (ind, most, least)] == pytest.approx([1.22, 0.58, 2.40], abs=0.3)
     assert least["est"][EB]["winner"] == pytest.approx(0.27, abs=0.1) and least["est"][SQ]["winner"] == pytest.approx(0.55, abs=0.1)
+    assert (least["est"][EB]["top3"], least["est"][SQ]["top3"]) == pytest.approx((0.60, 0.67), abs=0.006)
     assert least["est"][EB]["winner"] < least["est"][SQ]["winner"] - 0.15 and least["est"][EB]["top3"] < least["est"][SQ]["top3"]
     assert most["est"][EB]["winner"] >= most["est"][SQ]["winner"] - 0.1 and most["est"][EB]["bias"] < 0
     assert least["iv"][BO]["by_rank"][0] == pytest.approx(0.78, abs=0.1) and least["iv"][PO]["by_rank"][0] > 0.9
@@ -147,7 +168,7 @@ def test_when_the_strongest_play_rarely_shrinkage_costs_hits(coupling):
 
 def test_verdicts_quote_the_measured_numbers(main, normal, coupling, stop):
     t = ev.verdict_curse(main)[1]
-    assert "**+1,85**" in t or "**+1,8" in t or "**+1,9" in t
+    assert "**+1,77**" in t
     assert "66 Partien (jedes Paar einmal)" in t
     o = ev.verdict_order(main)[1]
     assert "Im ausgewogenen Plan ordnen alle vier Schätzer fast gleich" in o and "Shrinkage korrigiert die Werte" in o

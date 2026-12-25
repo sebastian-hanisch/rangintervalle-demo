@@ -115,6 +115,18 @@ def test_top_bias_spread_and_mse_by_hand():
     assert M.top_bias(np.array([3.0, 0.0, -3.0]), truth) == pytest.approx(3.0 - (-1.0))
 
 
+def test_ties_at_the_top_count_in_shares_and_rounding_noise_does_not_decide():
+    """Zwei Spieler mit gleicher Bilanz bekommen dieselbe Schätzung; das iterative Verfahren trennt sie nur im Rundungsrest. Bias des Besten und Top-k dürfen davon nicht abhängen."""
+    truth = np.array([-1.0, 0.0, 1.0])
+    for noise in (4e-16, -4e-16, 0.0):
+        est = np.array([2.0 + noise, -4.0, 2.0])                                  # Spieler 0 (wahr −1) und 2 (wahr +1) gleichauf an der Spitze
+        assert M.top_bias(est, truth) == pytest.approx((2.0 - 0.0) - (0.0 - 0.0))  # Mittel der wahren Stärken der beiden: 0
+        assert M.top_k_overlap(est, truth, 1) == pytest.approx(0.5)               # nur einer von beiden kann vorn stehen
+        assert M.top_k_overlap(est, truth, 2) == pytest.approx(0.5)               # beide gewählt, unter den wahren Top-2 ist einer
+    four = np.array([0.0, 1.0, 1.0, 1.0])                                         # drei gleichauf, k = 2: jeder zu 2/3
+    assert M.top_k_overlap(four, np.array([3.0, 2.0, 1.0, 0.0]), 2) == pytest.approx((0.0 + 2 / 3) / 2)
+
+
 def test_empirical_bayes_without_data_takes_the_first_grid_value():
     W, G = counts(4, {})
     lam, s, Sigma = M.empirical_bayes(W, G)

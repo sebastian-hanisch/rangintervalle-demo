@@ -146,8 +146,8 @@ st.markdown("## 📏 Die Rangliste mit ihren Intervallen")
 cols = st.columns(len(C.ESTIMATORS))
 for col, name in zip(cols, C.ESTIMATORS):
     e = a.est[name]
-    col.metric(name, ev.de(e["acc"], 3), delta=f"Sieger {ev.de(e['winner'], 0)} · Top-3 {ev.de(e['top3'])}", delta_color="off",
-               help="Anteil richtig geordneter Spielerpaare (0,5 = Zufall); darunter: Sieger richtig (1 = der wahre Beste steht oben) und Top-3-Treffer.")
+    col.metric(name, ev.de(e["acc"], 3), delta=f"Sieger {ev.de(e['winner'], 0 if e['winner'] in (0.0, 1.0) else 2)} · Top-3 {ev.de(e['top3'])}", delta_color="off",
+               help="Anteil richtig geordneter Spielerpaare (0,5 = Zufall); darunter: Sieger richtig (1 = der wahre Beste steht allein oben, bei Gleichstand anteilig) und Top-3-Treffer.")
 verdict(*ev.verdict_analysis(a))
 st.caption(f"{a.instance.games} Partien gespielt; Verzerrung des geschätzten Besten (θ): Bradley-Terry {ev.signed(a.est[ev.ML]['bias'])}, Ridge {ev.signed(a.est[ev.RIDGE]['bias'])}, "
            f"Empirical Bayes {ev.signed(a.est[ev.EB]['bias'])}; λ des Empirical Bayes {ev.de(a.fit.lam_eb, 2)}.")
@@ -265,7 +265,7 @@ st.markdown(
 | **Die Stärken sind normalverteilt um 0** | Das ist der Prior des Empirical Bayes. Gleichabständige Stärken (Standard) sind keine Normalverteilung; die Spreizung von Empirical Bayes ist dort 0,81, bei normal gezogenen Stärken 0,74 (Schrumpfung, Experiment 1). | – |
 | **Wer spielt, hängt nicht an der Stärke** | Spielen die Stärksten selten, zieht Shrinkage ausgerechnet sie nach unten (Experiment 6). | – |
 | **Alle Partien sind unabhängig** | Form, Heimvorteil und Zeitverlauf sind nicht modelliert. | Elo, WHR, Tore und Heimvorteil |
-| **Das Intervall hat 90 %** | Das Posterior-Intervall über ganzzahlige Ränge ist konservativ; der Bootstrap der Partien deckt im Mittel etwa 0,89 bis 0,93, den wahren Besten aber nur zu 0,77 (Experiment 4). | – |
+| **Das Intervall hat 90 %** | Das Posterior-Intervall über ganzzahlige Ränge ist konservativ; der Bootstrap der Partien deckt im Mittel 0,89 bis 0,98 (fünf gemessene Lagen mit gleichabständigen Stärken), bei ungleicher Aktivität und 66 Partien den wahren Besten aber nur zu 0,77 (Experiment 4). Bei fast gleichen Werten gibt es für diese Intervalle keine allgemeine Garantie (Mogstad u. a. 2021). | – |
 | **Die Partien sind gegeben** | Hier wird nur ausgewertet, nicht gewählt; welche Partie als Nächstes sinnvoll ist, zeigt das aktive Ranking. | Aktives Ranking |
 | **Alles ist simuliert** | Die Zahlen gelten für 12 Spieler, diese Abstände und dieses Aktivitätsverhältnis. | – |
 """
@@ -291,7 +291,7 @@ auf einem Gitter von 0,01 bis etwa 32. Die geschätzten Stärken sind die Ridge-
 $\hat P(r_i \le r) \ge (1 - L)/2$, obere: kleinster Rang mit $\hat P(r_i \le r) \ge 1 - (1 - L)/2$. *Bootstrap der Partien:* $N$ Partien mit Zurücklegen, Neuanpassung mit $\hat\lambda$, 100 Wiederholungen,
 dieselbe Quantilregel. *Wald (ML):* wie Posterior mit dem Bradley-Terry-ML und seiner Kovarianz.
 
-**Maße.** *Verzerrung des geschätzten Besten:* $\hat s_{i^*} - \bar{\hat s} - (s_{i^*} - \bar s)$ mit $i^* = \arg\max_i \hat s_i$. *Spreizung:* $\mathrm{sd}(\hat s)/\mathrm{sd}(s)$. *MSE:*
+**Maße.** *Verzerrung des geschätzten Besten:* $\hat s_{i^*} - \bar{\hat s} - (s_{i^*} - \bar s)$ mit $i^* = \arg\max_i \hat s_i$ (bei Gleichstand an der Spitze das Mittel über die Gleichauf-Liegenden). *Spreizung:* $\mathrm{sd}(\hat s)/\mathrm{sd}(s)$. *MSE:*
 $\tfrac1n\sum_i \bigl[(\hat s_i - \bar{\hat s}) - (s_i - \bar s)\bigr]^2$. *Paartreffer:* Anteil der Paare, die $\hat s$ wie die Wahrheit ordnet (Gleichstand ½). *Abdeckung:* Anteil der Spieler, deren wahrer
 Rang im Intervall liegt. *P(Bester):* $\hat P(r_i = 1)$.
 
@@ -301,7 +301,7 @@ Rang im Intervall liegt. *P(Bester):* $\hat P(r_i = 1)$.
 - Efron, B., Morris, C. (1975): Data analysis using Stein's estimator and its generalizations. *Journal of the American Statistical Association* 70, 311–319 (eingesehen 2026-10-17, Abschnitt 1, Gl. (1.7)–(1.10), und Abschnitt 2, Gl. (2.3): Stein-Schätzer als Empirical-Bayes-Schätzer mit aus den Daten geschätztem Schrumpfungsfaktor, Schrumpfung zum Gesamtmittel; die Demo schätzt λ stattdessen über die Laplace-Evidenz).
 - Laird, N. M., Louis, T. A. (1989): Empirical Bayes ranking methods. *Journal of Educational Statistics* 14, 29–46 (eingesehen 2026-10-17, S. 31–33, Gl. (2)–(3) und Anhang A: Rang als Summe von Indikatoren, erwartete Ränge aus der Posterior-Verteilung; bei gleicher Posterior-Streuung stimmen sie mit der Ordnung der Posterior-Mittel überein, bei ungleicher Streuung wandern Einheiten mit großer Streuung zum mittleren Rang).
 - Goldstein, H., Spiegelhalter, D. J. (1996): League tables and their limitations. *Journal of the Royal Statistical Society A* 159, 385–443 (eingesehen 2026-10-17, Abschnitt 3.2, S. 391–392, und Abschnitt 5.2, S. 400–402: Intervalle für Ränge aus simulierten Rangverteilungen (Bootstrap oder MCMC); die Rangintervalle des Zufallseffekte-Modells mit Schrumpfung sind noch breiter bzw. konservativer als die der unabhängigen Schätzung).
-- Bradley, R. A., Terry, M. E. (1952): Rank analysis of incomplete block designs. *Biometrika* 39, 324–345 (nicht eingesehen).
+- Mogstad, M., Romano, J. P., Shaikh, A. M., Wilhelm, D. (2021): Inference for ranks with applications to mobility across neighborhoods and academic achievement across countries. cemmap working paper CWP17/21 (Einleitung und Remark 3.7: keine gleichmäßige Abdeckungsgarantie für Bootstrap-Rangintervalle bei gleichen oder fast gleichen Werten).
 - Steele, G. L., Lea, D., Flood, C. H. (2014): Fast splittable pseudorandom number generators. *OOPSLA 2014*, 453–472 (Zufallsstrom des Generators).
         """
     )

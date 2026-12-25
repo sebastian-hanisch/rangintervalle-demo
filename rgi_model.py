@@ -83,11 +83,17 @@ def ranks_from(values: np.ndarray) -> np.ndarray:
     return np.argsort(np.argsort(-np.asarray(values, dtype=float), kind="stable"), kind="stable") + 1
 
 
+# Spieler mit gleicher Bilanz haben rechnerisch dieselbe Schätzung; das iterative Verfahren trennt sie nur im Rundungsrest (gemessen höchstens 4·10⁻¹⁶, der kleinste echte Abstand in den
+# festen Läufen ist über 10⁻⁵). Bis zu diesem Abstand gilt deshalb Gleichstand.
+TIE_TOL = 1e-9
+
+
 def pair_accuracy(est, truth) -> float:
-    """Anteil richtig geordneter Spielerpaare; ein Gleichstand des Schätzers zählt halb (0,5 = Zufall)."""
+    """Anteil richtig geordneter Spielerpaare; ein Gleichstand des Schätzers (Abstand höchstens TIE_TOL) zählt halb (0,5 = Zufall)."""
     est, truth = np.asarray(est, dtype=float), np.asarray(truth, dtype=float)
     iu = np.triu_indices(len(est), 1)
-    se, st = np.sign(est[iu[0]] - est[iu[1]]), np.sign(truth[iu[0]] - truth[iu[1]])
+    diff = est[iu[0]] - est[iu[1]]
+    se, st = np.where(np.abs(diff) <= TIE_TOL, 0.0, np.sign(diff)), np.sign(truth[iu[0]] - truth[iu[1]])
     return float(np.where(se == 0, 0.5, (se == st).astype(float)).mean())
 
 
@@ -95,22 +101,26 @@ def winner_correct(est, truth) -> float:
     """1, wenn der Schätzer den wahren Besten allein an die Spitze setzt; bei Gleichstand an der Spitze 1/Zahl der Gleichstände, sonst 0."""
     est = np.asarray(est, dtype=float)
     best = int(np.argmax(truth))
-    top = est.max()
-    tied = int((est == top).sum())
-    return (1.0 / tied) if est[best] == top else 0.0
+    at_top = est >= est.max() - TIE_TOL
+    return (1.0 / int(at_top.sum())) if at_top[best] else 0.0
 
 
 def top_k_overlap(est, truth, k: int) -> float:
-    """Anteil der wahren Top-k, die der Schätzer unter seinen Top-k hat."""
+    """Anteil der wahren Top-k, die der Schätzer unter seinen Top-k hat. Teilen sich Spieler mit gleicher Schätzung (Abstand höchstens TIE_TOL) die letzten Plätze, zählt jeder anteilig."""
+    est = np.asarray(est, dtype=float)
     k = min(k, len(est))
-    return len(set(np.argsort(-np.asarray(est), kind="stable")[:k].tolist()) & set(np.argsort(-np.asarray(truth), kind="stable")[:k].tolist())) / k
+    kth = np.sort(est)[::-1][k - 1]
+    above, tied = est > kth + TIE_TOL, np.abs(est - kth) <= TIE_TOL
+    share = above.astype(float)
+    share[tied] = (k - above.sum()) / tied.sum()
+    return float(share[np.argsort(-np.asarray(truth), kind="stable")[:k]].sum() / k)
 
 
 def top_bias(est, truth) -> float:
-    """Gewinnerfluch: (Schätzung des geschätzten Besten − Mittel der Schätzung) − (wahre Stärke dieses Spielers − Mittel der wahren Stärken)."""
+    """Gewinnerfluch: (Schätzung des geschätzten Besten − Mittel der Schätzung) − (wahre Stärke dieses Spielers − Mittel der wahren Stärken). Stehen mehrere gleichauf an der Spitze, zählt das Mittel ihrer wahren Stärken."""
     est, truth = np.asarray(est, dtype=float), np.asarray(truth, dtype=float)
-    top = int(np.argmax(est))
-    return float((est[top] - est.mean()) - (truth[top] - truth.mean()))
+    at_top = est >= est.max() - TIE_TOL
+    return float((est[at_top].mean() - est.mean()) - (truth[at_top].mean() - truth.mean()))
 
 
 def spread_ratio(est, truth) -> float:
