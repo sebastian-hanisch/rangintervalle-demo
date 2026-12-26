@@ -114,6 +114,17 @@ Weiter unten: sechs **🔬 Experimente** mit Verdikt, **🚧 Wo die Annahmen end
 """
 )
 
+# erklaerseite:einfach:start (erzeugt von tools/set_demo_explainer.py (Website-Repo) aus tools/content/explainers/wie-sicher-ist-platz-drei-erklaert.json, nicht von Hand ändern)
+with st.expander("💬 In einfachen Worten"):
+    st.markdown(
+        """
+Eine Rangliste nennt einen Platz, aber nicht, wie sicher er ist. Wer erst wenige Spiele hat, kann durch Glück höher oder tiefer stehen, als es seiner Stärke entspricht. Diese Demo schätzt aus den Spielergebnissen, welche Plätze noch gut zu den Daten passen, und zeigt diesen Bereich für jede Person. Sie zeigt auch, dass die Person ganz oben im Mittel stärker wirkt, als sie ist, und was dagegen hilft: jede Schätzung ein Stück zur Mitte ziehen. Die Reihenfolge ändert das oft nur wenig. Alle Spiele sind simuliert, deshalb ist die wahre Stärke bekannt und man kann nachprüfen, wie gut die Schätzung ist.
+
+[Ausführlich und verständlich erklärt, mit Fachteil](https://sebastianhanisch.net/wie-sicher-ist-platz-drei-erklaert.html)
+        """
+    )
+# erklaerseite:einfach:end
+
 with st.expander("Wie sicher ist ein Rang?", expanded=True):
     st.markdown(
         """
@@ -274,6 +285,26 @@ st.markdown(
 st.markdown("---")
 
 with st.expander("📐 Mathematische Formulierung"):
+    # erklaerseite:lesehilfe:start (erzeugt von tools/set_demo_explainer.py (Website-Repo) aus tools/content/explainers/wie-sicher-ist-platz-drei-erklaert.json, nicht von Hand ändern)
+    st.markdown(
+        r"""
+**Lesehilfe.** Gegeben sind die Ergebnisse von Partien zwischen $n$ Spielern. Gesucht sind für jeden Spieler eine geschätzte Stärke und ein Bereich von Rängen, in dem sein Platz in mindestens dem gewählten Anteil $L$ der Ziehungen liegt.
+
+| Symbol | Bedeutung |
+|---|---|
+| $n$, $i$, $j$ | Zahl der Spieler, zwei Spieler |
+| $s_i$, $\hat s_i$ | wahre und geschätzte Stärke von Spieler $i$ |
+| $\sigma(x)$ | Gewinnchance bei Stärkeunterschied $x$ |
+| $W_{ij}$, $G_{ij}$ | Siege von $i$ gegen $j$, Partien zwischen $i$ und $j$ |
+| $\lambda$ | Stärke der Bremse, die die Schätzungen zur Mitte zieht |
+| $H$, $\Sigma$ | Krümmung der Zielfunktion und daraus geschätzte Kovarianz der Stärken |
+| $r_i$ | Rang von Spieler $i$ in einer Ziehung, 1 ist der Beste |
+| $L$ | gewünschte Sicherheit des Rangintervalls |
+
+[Schritt für Schritt erklärt, mit Herleitung und Literatur](https://sebastianhanisch.net/wie-sicher-ist-platz-drei-erklaert.html#fachleute)
+        """
+    )
+    # erklaerseite:lesehilfe:end
     st.markdown(
         r"""
 **Modell.** Spieler $i = 1, \dots, n$ mit Stärken $s_i$; $P(i \text{ schlägt } j) = \sigma(s_i - s_j)$. Daten: Siege $W_{ij}$, Partien $G_{ij}$.
